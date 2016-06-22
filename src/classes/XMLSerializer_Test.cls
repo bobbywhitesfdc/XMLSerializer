@@ -79,20 +79,50 @@ public class XMLSerializer_Test {
         
     }
     
+    
+    testMethod static void testDataTypes() {
+        final Integer NUM_TEST_ACCOUNTS = 5;
+        List<Account> testData = createTestAccounts(NUM_TEST_ACCOUNTS);
+        insert testData;
+        
+        List<Contact> contacts = createTestContacts(testData[0]);
+        
+        Test.startTest();
+        
+        List<Account> testAccounts = [SELECT Id, Name, Description, (SELECT Name
+                                                                          , Email
+                                                                          , BirthDate
+                                                                          , Phone
+                                                                          , Bio__C 
+                                                                       From Contacts)
+                                 From Account LIMIT :NUM_TEST_ACCOUNTS];
+        
+        // Serialize the object to XML and check for the object and it's populated fields
+        XMLSerializer serializer = new XMLSerializer();
+        String output = serializer.serialize(testAccounts);
+        System.debug(output);
+        Test.stopTest();
+    }
+    
     testMethod static void testCollection() {
         // Create a collection of accounts and populate a few properties
-        List<Account> testAccounts = createTestAccounts(20);
+        final Integer NUM_TEST_ACCOUNTS = 5;
+        List<Account> testAccounts = createTestAccounts(NUM_TEST_ACCOUNTS);
         insert testAccounts;
-                
+        List<Contact> testContacts = createTestContacts(testAccounts[0]);
+        List<Case> testCases = createTestCases(testAccounts);        
         
         Test.startTest();
         
         // Fetch the object and it's children using SOQL with a relationship query
         
-        List<Account> testAccounts2 = [SELECT Id, Name, Description, (SELECT Name, Email From Contacts)
-                                 From Account LIMIT 100];
+        List<Account> testAccounts2 = [SELECT Id, Name, Description
+                                       , (SELECT Name, Email, Bio__c From Contacts)
+                                       , (SELECT Id, Subject, Description, Status, Type, ContactId From Cases)
+                                 From Account LIMIT :NUM_TEST_ACCOUNTS ];
         
         System.assert(!testAccounts2.isEmpty(),'Must have test accounts! None found');
+        System.assert(!testCases.isEmpty(),'Must have test Cases! None found');
         
         // Serialize the object to XML and check for the object and it's populated fields
         XMLSerializer serializer = new XMLSerializer();
@@ -136,22 +166,56 @@ public class XMLSerializer_Test {
     
     
     
-    private static List<Contact> createTestContacts(Account parent) {
+    public static List<Contact> createTestContacts(Account parent) {
         List<Contact> contacts = new List<Contact>();
         
         Contact childContact1 = new Contact(FirstName='Will',LastName='Goode',email='will.i.am@acme.com'
-                                            ,accountId = parent.id);
+                                            ,accountId = parent.id, birthdate = Date.valueOf('1993-02-02')
+                                            ,phone='(704)617-3515');
+
         contacts.add(childContact1);
         Contact childContact2 = new Contact(FirstName='David',LastName='Ross',email='david.ross@acme.com'
                                             ,accountId = parent.id);
+
         contacts.add(childContact2);
         Contact childContact3 = new Contact(FirstName='Andrew',LastName='McLean',email='andy.mac@acme.com'
                                             ,accountId = parent.id);
+
         contacts.add(childContact3);
         
         insert contacts;
         
         return contacts;
+    }
+    
+    /**
+     * Create Test Cases linked to a parent account and contacts.
+    **/
+    public static List<Case> createTestCases(List<Account> parents) {
+        List<Case> testCases = new List<Case>();
+        
+        // Build a unique list of ids to make the query efficient
+        Set<Id> parentIds = new Set<Id>();
+        for (Account current : parents) {
+            parentIds.add(current.id);
+        }
+        
+        System.Assert(!parentIds.isEmpty(),'No parent Accounts');
+        
+        for (Contact current : [SELECT id, accountId FROM Contact WHERE accountId = :parentIds]) {            
+            Case case1 = new Case(  ContactId=current.id
+                                  , AccountId=current.accountId
+                                  , Description='Test Case Description'
+                                  , Subject = 'Test Case Subject'
+                                  , Status = 'New'
+                                  , Type = 'Question');
+            testCases.add(case1);
+        }
+        
+        System.Assert(!testCases.isEmpty(),'No contacts found for Accounts');
+        
+        insert testCases;
+        return testCases;
     }
 
 }

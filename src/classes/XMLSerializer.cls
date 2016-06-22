@@ -58,7 +58,7 @@ public class XMLSerializer {
             dom.XmlNode fieldElement = current.addChildElement(fieldName,null,null);
             if (isChildRelation(theObject,fieldName)) {
                 // Special Handling for a relation
-                fieldElement.addCommentNode('Child Objects go here');
+                //fieldElement.addCommentNode('Child Objects go here');
                 List<SObject> children = theObject.getSObjects(fieldName);
                 for (SObject currentChild : children) {
                     serialize(currentChild,fieldElement);
@@ -92,7 +92,7 @@ public class XMLSerializer {
            }
        }
 
-       System.debug('isChildRelation '+fieldName + '='+ retVal);
+       //System.debug('isChildRelation '+fieldName + '='+ retVal);
 
        return retVal; 
     }
