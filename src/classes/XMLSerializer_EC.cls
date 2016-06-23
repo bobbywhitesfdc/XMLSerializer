@@ -2,19 +2,17 @@
  * Demo the XML Serializer using a VF page
  **/ 
 public with sharing class XMLSerializer_EC {
-    private final ApexPages.StandardController controller;
-    private final Id id;
+    public static final String NOT_INITIALIZED = 'Not initialized';
     public Account acct { get; private set;}
     public String xml{get; private set;}
     public String xsd {get; private set;}
 
     public XMLSerializer_EC(ApexPages.StandardController controller) {
-        this.controller=controller;
-        this.id = this.controller.getRecord()==null ? null : this.controller.getRecord().id;
+        Id id = controller.getRecord()==null ? null : controller.getRecord().id;
         
-        if (this.id == null) {
-            this.xml = 'Not initialized';
-            this.xsd = 'Not initialized';
+        if (id == null) {
+            this.xml = NOT_INITIALIZED;
+            this.xsd = NOT_INITIALIZED;
         } else {
            XMLSerializerQueryUtil util = new XMLSerializerQueryUtil(id.getSOBjectType(),'Export','Contacts,Cases');
                 

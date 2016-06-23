@@ -28,11 +28,13 @@ public with sharing class XMLSerializerQueryUtil {
     public static final String XSD_SEQUENCE = 'xs:sequence';
     public static final String XSD_ALL = 'xs:all';
     public static final String XSD_ATTRIBUTE = 'xs:attribute';
+    public static final String XSD_NAME_ATTR = 'name';
+    public static final String XSD_MIN_ATTR = 'minOccurs';
+    public static final String XSD_MAX_ATTR = 'maxOccurs';
     
     public static final String NOT_INITIALIZED = 'XMLSerializerQueryUtil Not initialized properly - parameters missing';
     
     // For performance and convenience, hold onto these values
-    private final Schema.SObjectType parentType;
     private final Schema.DescribeSObjectResult describe;
     private final String fieldSetName;
     private final String[] childRelationsNames;
@@ -44,7 +46,6 @@ public with sharing class XMLSerializerQueryUtil {
     public XMLSerializerQueryUtil(Schema.SObjectType parentType, String fieldSetName, String childRelationsParam) {
         if (parentType == null) throw new XMLSerializerQueryUtilException(NOT_INITIALIZED);
          
-        this.parentType = parentType;
         this.describe = parentType.getDescribe();
         
         this.fieldSetName = String.isEmpty(fieldSetName) ? DEFAULT_FIELDSET_NAME : fieldSetName;
@@ -70,7 +71,7 @@ public with sharing class XMLSerializerQueryUtil {
 
         // Root
         Dom.XmlNode rootType = schemaRoot.addChildElement(XSD_ELEMENT, null, null);
-        rootType.setAttribute('name','Root');
+        rootType.setAttribute(XSD_NAME_ATTR,'Root');
         
         Dom.XmlNode parentTypeOuter = rootType.addChildElement(XSD_COMPLEXTYPE, null, null);
         Dom.XmlNode parentTypeSequence = parentTypeOuter.addChildElement(XSD_SEQUENCE, null, null);
@@ -82,9 +83,9 @@ public with sharing class XMLSerializerQueryUtil {
             Schema.ChildRelationship cr = getChildRelByName(describe,childRelName);
             
             Dom.XmlNode childRelElement = parentAllNode.addChildElement(XSD_ELEMENT, null, null);
-            childRelElement.setAttribute('name',childRelName);
-            childRelElement.setAttribute('maxOccurs', '1');
-            childRelElement.setAttribute('minOccurs','0');
+            childRelElement.setAttribute(XSD_NAME_ATTR,childRelName);
+            childRelElement.setAttribute(XSD_MAX_ATTR, '1');
+            childRelElement.setAttribute(XSD_MIN_ATTR,'0');
 
 
             Dom.XmlNode crOuter = childRelElement.addChildElement(XSD_COMPLEXTYPE, null, null);
@@ -103,9 +104,9 @@ public with sharing class XMLSerializerQueryUtil {
     private Dom.XmlNode createXSDTYpeElementWithFields(Dom.XmlNode current, Schema.DescribeSObjectResult d) {
         // Parent Object 
         Dom.XmlNode parentElement = current.addChildElement(XSD_ELEMENT, null, null);
-        parentElement.setAttribute('name',d.getName());
-        parentElement.setAttribute('maxOccurs', 'unbounded');
-        parentElement.setAttribute('minOccurs','0');
+        parentElement.setAttribute(XSD_NAME_ATTR,d.getName());
+        parentElement.setAttribute(XSD_MAX_ATTR, 'unbounded');
+        parentElement.setAttribute(XSD_MIN_ATTR,'0');
 
         Dom.XmlNode parentTypeInner = parentElement.addChildElement(XSD_COMPLEXTYPE, null, null);
         Dom.XmlNode parentTypeInnerSequence = parentTypeInner.addChildElement(XSD_ALL, null, null);
@@ -114,14 +115,14 @@ public with sharing class XMLSerializerQueryUtil {
         for (String currentFieldName : getFieldList(d)) {
             Dom.XmlNode currentField = parentTypeInnerSequence.addChildElement(XSD_ELEMENT, null, null);
             currentField.setAttribute('type', 'xs:string');
-            currentField.setAttribute('name', currentFieldName);
-            currentField.setAttribute('minOccurs','0');  // All fields are considered optional
-            currentField.setAttribute('maxOccurs', '1');
+            currentField.setAttribute(XSD_NAME_ATTR, currentFieldName);
+            currentField.setAttribute(XSD_MIN_ATTR,'0');  // All fields are considered optional
+            currentField.setAttribute(XSD_MAX_ATTR, '1');
         }
         
         Dom.XmlNode attrNode = parentTypeInner.addChildElement(XSD_ATTRIBUTE, null, null);
         attrNode.setAttribute('type', 'xs:string');
-        attrNode.setAttribute('name', 'id');
+        attrNode.setAttribute(XSD_NAME_ATTR, 'id');
         attrNode.setAttribute('use', 'optional');
         
         return parentTypeInnerSequence;
@@ -180,7 +181,7 @@ public with sharing class XMLSerializerQueryUtil {
         boolean firstField = true;
                 
         for (String current : getFieldList(d)) {
-            if (firstField==true) {
+            if (firstField) {
                 firstField= false; // disable after first field processed
             } else {
                 selectList += ', ';

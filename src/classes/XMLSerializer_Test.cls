@@ -8,6 +8,8 @@
  **/ 
 @isTest
 public class XMLSerializer_Test {
+    public static final Integer NUM_TEST_ACCOUNTS = 5;
+
     /**
      * Test serializing a standard object that stands alone
      * 
@@ -30,16 +32,13 @@ public class XMLSerializer_Test {
         
     }
     testMethod static void testStandardObjectNested() {
-        // Create a single account and populate a few properties
-        Account parentAcct = createTestAccount();
-        insert parentAcct;
-        
-        // Create the nested Contacts
-        List<Contact> childContacts = createTestContacts(parentAcct);
-        
-        
+      
         Test.startTest();
         
+        Account parentAcct = [SELECT Id 
+                            From Account 
+                           WHERE Id IN (SELECT AccountId From Contact) LIMIT 1];
+                
         // Fetch the object and it's children using SOQL with a relationship query
         
         Account testAccount = [SELECT Id, Name, Description, (SELECT Name, Email From Contacts)
@@ -54,75 +53,85 @@ public class XMLSerializer_Test {
         // Use the Dom directly so we can validate the nodes we expect have been created
         DOM.Document doc = serializer.getDom();
         
-        // Explicitly Verify the DOM hierarchy
-        System.AssertEquals(doc.getRootElement().getName(),'Root','Expected to find Root named Root');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)!=null,'Expected to Find Account element');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Name',null)!=null,'Expected to find Root.Account.Name');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Description',null)!=null,'Expected to find Root.Account.Description');
-
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Contacts',null)!=null,'Expected to find Root.Account.Contacts');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Contacts',null)
-                      .getChildElement('Contact',null)!=null,'Expected to find Root.Account.Contacts.Contact');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Contacts',null)
-                      .getChildElement('Contact',null)
-                      .getChildElement('Name',null) !=null,'Expected to find Root.Account.Contacts.Contact.Name');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Contacts',null)
-                      .getChildElement('Contact',null)
-                      .getChildElement('Email',null) !=null,'Expected to find Root.Account.Contacts.Contact.Email');
+        System.Assert(verifyDom(doc),'DOM verification failed');
+        
         Test.stopTest();
         
     }
     
     
-    testMethod static void testDataTypes() {
-        final Integer NUM_TEST_ACCOUNTS = 5;
-        List<Account> testData = createTestAccounts(NUM_TEST_ACCOUNTS);
-        insert testData;
-        
-        List<Contact> contacts = createTestContacts(testData[0]);
-        
+    testMethod static void testDataTypes() {        
         Test.startTest();
         
         List<Account> testAccounts = [SELECT Id, Name, Description, (SELECT Name
                                                                           , Email
                                                                           , BirthDate
                                                                           , Phone
-                                                                          , Bio__C 
                                                                        From Contacts)
-                                 From Account LIMIT :NUM_TEST_ACCOUNTS];
+                                        From Account 
+                                       LIMIT :NUM_TEST_ACCOUNTS];
         
         // Serialize the object to XML and check for the object and it's populated fields
         XMLSerializer serializer = new XMLSerializer();
         String output = serializer.serialize(testAccounts);
         System.debug(output);
+        
+        DOM.Document doc = new DOM.Document();
+        doc.load(output);
+        
+        DOM.XmlNode root = doc.getRootElement();
+        List<DOM.XmlNode> children = root.getChildElements();
+        
+        verifyDom(doc);
+        
+        System.Assert(children.size()==NUM_TEST_ACCOUNTS,'Expected ' + NUM_TEST_ACCOUNTS + ' Accounts!');
+        for(DOM.XmlNode child : children) {
+            System.Assert(child.getName() == 'Account','Expected to find Account, got ' + child.getName());
+        }
         Test.stopTest();
     }
     
+    testMethod static void testSingleton() {
+                    
+        Test.startTest();
+        
+        // Fetch the object and it's children using SOQL with a relationship query
+        
+        List<Account> testAccounts2 = [SELECT Id, Name, Description
+                                       , (SELECT Name, Email From Contacts)
+                                       , (SELECT Id, Subject, Description, Status, Type, ContactId From Cases)
+                                 From Account LIMIT :NUM_TEST_ACCOUNTS ];
+        
+        
+        // Serialize the object to XML and check for the object and it's populated fields
+        XMLSerializer serializer = new XMLSerializer();
+         
+        // Only Serialize the first one to test this other overload of serialize();    
+        String output = serializer.serialize(testAccounts2[0]);
+        System.debug(output);
+        
+        // Use the Dom directly so we can validate the nodes we expect have been created
+        DOM.Document doc = serializer.getDom();
+        
+        // Explicitly Verify the DOM hierarchy
+        System.Assert(verifyDom(doc),'DOM failed verification');
+
+        Test.stopTest();
+        
+    }
+    
     testMethod static void testCollection() {
-        // Create a collection of accounts and populate a few properties
-        final Integer NUM_TEST_ACCOUNTS = 5;
-        List<Account> testAccounts = createTestAccounts(NUM_TEST_ACCOUNTS);
-        insert testAccounts;
-        List<Contact> testContacts = createTestContacts(testAccounts[0]);
-        List<Case> testCases = createTestCases(testAccounts);        
+
         
         Test.startTest();
         
         // Fetch the object and it's children using SOQL with a relationship query
         
         List<Account> testAccounts2 = [SELECT Id, Name, Description
-                                       , (SELECT Name, Email, Bio__c From Contacts)
+                                       , (SELECT Name, Email From Contacts)
                                        , (SELECT Id, Subject, Description, Status, Type, ContactId From Cases)
                                  From Account LIMIT :NUM_TEST_ACCOUNTS ];
         
-        System.assert(!testAccounts2.isEmpty(),'Must have test accounts! None found');
-        System.assert(!testCases.isEmpty(),'Must have test Cases! None found');
         
         // Serialize the object to XML and check for the object and it's populated fields
         XMLSerializer serializer = new XMLSerializer();
@@ -133,12 +142,7 @@ public class XMLSerializer_Test {
         DOM.Document doc = serializer.getDom();
         
         // Explicitly Verify the DOM hierarchy
-        System.AssertEquals(doc.getRootElement().getName(),'Root','Expected to find Root named Root');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)!=null,'Expected to Find Account element');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Name',null)!=null,'Expected to find Root.Account.Name');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
-                      .getChildElement('Description',null)!=null,'Expected to find Root.Account.Description');
+        System.Assert(verifyDom(doc),'DOM failed verification');
 
         Test.stopTest();
         
@@ -146,8 +150,7 @@ public class XMLSerializer_Test {
     
     private static Account createTestAccount() {
         // Create a single account and populate a few properties
-        Account testAccount = new Account(Name='Acme',Description='Acme Corporation',AnnualRevenue=5000000.00,Type='Customer');
-        return testAccount;
+        return new Account(Name='Acme',Description='Acme Corporation',AnnualRevenue=5000000.00,Type='Customer');
     }
     
     private static List<Account> createTestAccounts(Integer n) {
@@ -216,6 +219,47 @@ public class XMLSerializer_Test {
         
         insert testCases;
         return testCases;
+    }
+        
+    private static boolean verifyDom(DOM.Document doc) {
+        final String typeName = 'Account';
+        final String childRelName = 'Contacts';
+        final String childTypeName = 'Contact';
+                // Explicitly Verify the DOM hierarchy
+        System.AssertEquals(doc.getRootElement().getName(),'Root','Expected to find Root named Root');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)!=null,'Expected to Find Account element');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement('Name',null)!=null,'Expected to find Root.Account.Name');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement('Description',null)!=null,'Expected to find Root.Account.Description');
+
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement(childRelName,null)!=null,'Expected to find Root.Account.Contacts');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement(childRelName,null)
+                      .getChildElement(childTypeName,null)!=null,'Expected to find Root.Account.Contacts.Contact');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement(childRelName,null)
+                      .getChildElement(childTypeName,null)
+                      .getChildElement('Name',null) !=null,'Expected to find Root.Account.Contacts.Contact.Name');
+        System.Assert(doc.getRootElement().getChildElement(typeName,null)
+                      .getChildElement(childRelName,null)
+                      .getChildElement(childTypeName,null)
+                      .getChildElement('Email',null) !=null,'Expected to find Root.Account.Contacts.Contact.Email');
+        return true;
+    }
+    
+    @testSetup static void setupAccountsContactsCases() {
+        // Create a collection of accounts and populate a few properties
+        List<Account> testAccounts = createTestAccounts(NUM_TEST_ACCOUNTS);
+        insert testAccounts;
+        List<Contact> testContacts = createTestContacts(testAccounts[0]);
+        List<Case> testCases = createTestCases(testAccounts);   
+        
+        System.assert(!testAccounts.isEmpty(),'Must have test accounts! None found');
+        System.assert(!testContacts.isEmpty(),'Must have test Contacts! None found');
+        System.assert(!testCases.isEmpty(),'Must have test Cases! None found');
+
     }
 
 }

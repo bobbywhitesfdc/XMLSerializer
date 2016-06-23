@@ -9,6 +9,7 @@
 @istest
 public class XMLSerializer_FTest {
     testmethod public static void testParentOnly() {
+        final String TYPE_NAME = 'Account';
         List<Account> testAccts = new List<Account>();
         Account testAccount = new Account(Name='Test',Description='This is a test description');
         insert testAccount;
@@ -26,7 +27,7 @@ public class XMLSerializer_FTest {
         List<Account> results = (List<Account>) util.executeQuery(testAccount.id);
         
         XMLSerializer serializer = new XMLSerializer();
-        String xml = serializer.serialize(results);
+        serializer.serialize(results);
         
         Dom.Document doc = serializer.getDom();
         
@@ -34,14 +35,14 @@ public class XMLSerializer_FTest {
         
         // Explicitly Verify the DOM hierarchy
         System.AssertEquals(doc.getRootElement().getName(),'Root','Expected to find Root named Root');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)!=null,'Expected to Find Account element');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
+        System.Assert(doc.getRootElement().getChildElement(TYPE_NAME,null)!=null,'Expected to Find Account element');
+        System.Assert(doc.getRootElement().getChildElement(TYPE_NAME,null)
                       .getChildElement('Name',null)!=null,'Expected to find Root.Account.Name');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
+        System.Assert(doc.getRootElement().getChildElement(TYPE_NAME,null)
                       .getChildElement('Description',null)!=null,'Expected to find Root.Account.Description');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
+        System.Assert(doc.getRootElement().getChildElement(TYPE_NAME,null)
                       .getChildElement('Cases',null)!=null,'Expected to find Root.Account.Cases');
-        System.Assert(doc.getRootElement().getChildElement('Account',null)
+        System.Assert(doc.getRootElement().getChildElement(TYPE_NAME,null)
                       .getChildElement('Contacts',null)!=null,'Expected to find Root.Account.Contacts');
         
         Test.stopTest();
