@@ -27,6 +27,7 @@ Usage2: Generated Query
            this.xml = serializer.serialize(results);
             
 Usage3: Generate XML Schema
+
            XMLSerializerQueryUtil util = new XMLSerializerQueryUtil(id.getSOBjectType(),'Export','Contacts,Cases');
 
            this.xsd = util.generateXSD();
