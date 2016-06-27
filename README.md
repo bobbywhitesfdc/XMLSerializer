@@ -13,19 +13,6 @@ Usage:
 
 It's sparse in it's approach and only serializes the data that's been fetched
 
-<Root>
-  <Account>
-    <Name>MyAccount</Name>
-    <Description>This is the description</Description>
-    <Contacts>
-        <Contact>
-           <Name>Albert Einstein</Name>
-           <Email>emc2@manhattanproject.gov</Email>
-        </Contact>
-        <Contact>
-           <Name>Robert Oppenheimer</Name>
-           <Email>bob@manhattanproject.gov</Email>
-        </Contact>
-    </Contacts>
-  </Account>
-</Root>
+Latest Revision is strongly typed
+Enumerations are explicitly declared
+XML Schema Generator is included

@@ -25,6 +25,9 @@ public with sharing class XMLSerializerQueryUtil {
     public static final String XMLSCHEMA_ELEMENT = 'schema';
     public static final String XSD_ELEMENT = 'xs:element';
     public static final String XSD_COMPLEXTYPE = 'xs:complexType';
+    public static final String XSD_SIMPLETYPE = 'xs:simpleType';
+    public static final String XSD_RESTRICTION = 'xs:restriction';
+    public static final String XSD_ENUMERATION = 'xs:enumeration';
     public static final String XSD_SEQUENCE = 'xs:sequence';
     public static final String XSD_ALL = 'xs:all';
     public static final String XSD_ATTRIBUTE = 'xs:attribute';
@@ -101,7 +104,8 @@ public with sharing class XMLSerializerQueryUtil {
      * Handle elements related to a specific Object (excluding child relations)
      * Any field in this object should be optional  (min=0,max=1)
      **/ 
-    private Dom.XmlNode createXSDTYpeElementWithFields(Dom.XmlNode current, Schema.DescribeSObjectResult d) {
+    private Dom.XmlNode createXSDTypeElementWithFields(Dom.XmlNode current, Schema.DescribeSObjectResult d) {
+        
         // Parent Object 
         Dom.XmlNode parentElement = current.addChildElement(XSD_ELEMENT, null, null);
         parentElement.setAttribute(XSD_NAME_ATTR,d.getName());
@@ -113,11 +117,47 @@ public with sharing class XMLSerializerQueryUtil {
 
         // Fields on Parent Object
         for (String currentFieldName : getFieldList(d)) {
+            XMLSerializerDataTypeHelper dthelper = new XMLSerializerDataTypeHelper(d,currentFieldName);
+
             Dom.XmlNode currentField = parentTypeInnerSequence.addChildElement(XSD_ELEMENT, null, null);
-            currentField.setAttribute('type', 'xs:string');
             currentField.setAttribute(XSD_NAME_ATTR, currentFieldName);
-            currentField.setAttribute(XSD_MIN_ATTR,'0');  // All fields are considered optional
-            currentField.setAttribute(XSD_MAX_ATTR, '1');
+            currentField.setAttribute(XSD_MIN_ATTR, dtHelper.getMinCardinality());
+            currentField.setAttribute(XSD_MAX_ATTR, dtHelper.getMaxCardinality());
+
+            if (dthelper.isMultiSelectPickList()) {
+                // Multivalued picklist requires synthetic list to hold the multiple values
+                Dom.XmlNode synthenticListNode = currentField;
+                // OVERRIDE the top level field name;
+                synthenticListNode.setAttribute(XSD_NAME_ATTR, dtHelper.getSyntheticListName());
+                // Create a complextype & sequence nested under the list
+                Dom.XmlNode complexTypeNode = synthenticListNode.addChildElement(XSD_COMPLEXTYPE,null,null);
+                Dom.XmlNode sequenceNode = complexTypeNode.addChildElement(XSD_SEQUENCE,null,null);
+                // Recreate the currentField node, nesting it underneath
+                currentField = sequenceNode.addChildElement(XSD_ELEMENT, null, null); 
+                currentField.setAttribute(XSD_NAME_ATTR, currentFieldName);
+                currentField.setAttribute(XSD_MIN_ATTR, dtHelper.getMinCardinality());
+                // Override the cardinality
+                currentField.setAttribute(XSD_MAX_ATTR, 'unbounded');
+            }
+            
+            if (dtHelper.isEnumeration()) {
+                // Declare the simple type
+                DOM.XmlNode simpleType = currentField.addChildElement(XSD_SIMPLETYPE,null,null);
+                // Restriction
+                DOM.XmlNode restrictionNode = simpleType.addChildElement(XSD_RESTRICTION,null,null);
+                restrictionNode.setAttribute('base',dtHelper.getXMLType());
+                // Add enumeration values
+                for (String picklistValue : dtHelper.getEnumerationValues()) {
+                    DOM.XmlNode enumNode = restrictionNode.addChildElement(XSD_ENUMERATION,null,null);
+                    enumNode.setAttribute('value',picklistValue);
+                }
+            } else {
+                // Handle type with a simple 1:1 mapping to a Standard XML Schema type
+                currentField.setAttribute('type', dtHelper.getXMLType());     
+            }
+            
+            //TODO - handle MULTIVALUED ("unbounded") by nesting values
+
         }
         
         Dom.XmlNode attrNode = parentTypeInner.addChildElement(XSD_ATTRIBUTE, null, null);

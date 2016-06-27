@@ -9,6 +9,9 @@
 @isTest
 public class XMLSerializer_Test {
     public static final Integer NUM_TEST_ACCOUNTS = 5;
+    public static final String TEST_WEBSITE = 'www.acme.com';
+    public static final Date TEST_DATE = Date.newInstance(2017,11,15);
+    public static final String TEST_COLORS = 'Red;Green;Blue';
 
     /**
      * Test serializing a standard object that stands alone
@@ -60,10 +63,13 @@ public class XMLSerializer_Test {
     }
     
     
-    testMethod static void testDataTypes() {        
+    testMethod static void testBasicDataTypes() {        
         Test.startTest();
         
-        List<Account> testAccounts = [SELECT Id, Name, Description, (SELECT Name
+        List<Account> testAccounts = [SELECT Id
+                                      , Name
+                                      , Description
+                                      , (SELECT Name
                                                                           , Email
                                                                           , BirthDate
                                                                           , Phone
@@ -88,7 +94,72 @@ public class XMLSerializer_Test {
         for(DOM.XmlNode child : children) {
             System.Assert(child.getName() == 'Account','Expected to find Account, got ' + child.getName());
         }
+        
         Test.stopTest();
+    }
+    
+    testMethod static void testAdvancedDataTypes() {
+                                                  
+        Test.startTest();
+        
+        List<Account> testAccounts = [SELECT Id
+                                      , Name
+                                      , Description
+                                      , Type
+                                      , CurrencyIsoCode
+                                      , LastModifiedDate
+                                      , IsCustomerPortal
+                                      , Website
+                                      , RenewalDate__c
+                                      , Favorite_Colors__c
+                                      , LoyaltyPoints__c
+                                      , (SELECT Name
+                                                                          , Email
+                                                                          , BirthDate
+                                                                          , Phone
+                                                                       From Contacts)
+                                        From Account 
+                                       LIMIT :NUM_TEST_ACCOUNTS];
+        
+        // Serialize the object to XML and check for the object and it's populated fields
+        XMLSerializer serializer = new XMLSerializer();
+        String output = serializer.serialize(testAccounts);
+        System.debug(output);
+        
+        DOM.Document doc = new DOM.Document();
+        doc.load(output);
+        
+        DOM.XmlNode root = doc.getRootElement();
+        List<DOM.XmlNode> children = root.getChildElements();
+        
+        System.Assert(!children.isEmpty(),'Must contain top level Accounts');
+        DOM.XmlNode acct1 = children[0];
+        System.AssertEquals(acct1.getChildElement('Website', null).getText(),TEST_WEBSITE,'Website does not match');
+        System.AssertEquals(Date.valueOf(acct1.getChildElement('RenewalDate__c', null).getText())
+                           ,TEST_DATE,'Website does not match');
+        
+        // Multivalued Picklist - Verify that expected values are found
+        DOM.XmlNode mvpl = acct1.getChildElement('Favorite_Colors__c_mvpl', null);
+        
+        Map<String,String> actual = new Map<String,String>();
+        
+        for (DOM.XmlNode item : mvpl.getChildElements()) {
+            if (item.getName()=='Favorite_Colors__c') {
+                actual.put(item.getText(),item.getText());
+            }
+        }
+
+        for (String current : TEST_COLORS.split(';')) {
+            System.Assert(actual.containsKey(current),'Expected value missing! ' + current);
+        }
+
+        
+
+        
+
+        
+        
+        verifyDom(doc);                                                  
     }
     
     testMethod static void testSingleton() {
@@ -150,7 +221,7 @@ public class XMLSerializer_Test {
     
     private static Account createTestAccount() {
         // Create a single account and populate a few properties
-        return new Account(Name='Acme',Description='Acme Corporation',AnnualRevenue=5000000.00,Type='Customer');
+        return new Account(Name='Acme',Description='Acme Corporation',AnnualRevenue=5000000.00,Type='Customer',RenewalDate__c= Date.newInstance(2017, 11, 15));
     }
     
     private static List<Account> createTestAccounts(Integer n) {
@@ -160,7 +231,11 @@ public class XMLSerializer_Test {
             Account testAccount = new Account(Name='Test'+i
                                           ,Description='Test description #'+i
                                           ,AnnualRevenue=1.0
-                                          ,Type='Customer');
+                                          ,Type='Customer'
+                                          ,RenewalDate__c= Date.newInstance(2017, 11, 15)
+                                          ,Favorite_Colors__c= TEST_COLORS
+                                          ,LoyaltyPoints__c = 2315
+                                          ,Website=TEST_WEBSITE);
             testAccounts.add(testAccount); 
         }
         return testAccounts;
@@ -178,11 +253,11 @@ public class XMLSerializer_Test {
 
         contacts.add(childContact1);
         Contact childContact2 = new Contact(FirstName='David',LastName='Ross',email='david.ross@acme.com'
-                                            ,accountId = parent.id);
+                                            ,accountId = parent.id, birthdate = Date.valueOf('1994-09-10'));
 
         contacts.add(childContact2);
         Contact childContact3 = new Contact(FirstName='Andrew',LastName='McLean',email='andy.mac@acme.com'
-                                            ,accountId = parent.id);
+                                            ,accountId = parent.id, birthdate = Date.valueOf('1994-09-10'));
 
         contacts.add(childContact3);
         
