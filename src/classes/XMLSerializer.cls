@@ -52,6 +52,10 @@ public class XMLSerializer {
         Map<String, Object> fieldsToValue = theObject.getPopulatedFieldsAsMap();
 
         for (String fieldName : fieldsToValue.keySet()){
+            // Compound fields (e.g. BillingAddress) have null values when no sub-fields
+            // are populated — skip them rather than attempting to serialize null.
+            if (fieldsToValue.get(fieldName) == null) continue;
+
             Boolean isChildRel  = isChildRelation(theObject,fieldName);
             System.Debug('fieldName: ' + describe.getName() + '.'+ fieldName + ' isChildRel:' + isChildRel);
             XMLSerializerDataTypeHelper dtHelper=null;

@@ -1,0 +1,24 @@
+{
+  "orgName": "XML and JSon Serializer test",
+  "country": "US",
+  "edition": "Enterprise",
+  "description": "XML and JSon Serializer are used to serialize records for various consumers",
+  "hasSampleData": false,
+  "language": "en_US",
+  "features": [
+    "PersonAccounts",
+    "FinancialServicesUser:5",
+    "ServiceCloud"
+  ],
+   "settings": {
+        "lightningExperienceSettings": {
+            "enableS1DesktopEnabled": true
+        },
+        "chatterSettings": {
+            "enableChatter": true
+        },
+        "omniChannelSettings": {
+            "enableOmniChannel": true
+        }
+    }
+}

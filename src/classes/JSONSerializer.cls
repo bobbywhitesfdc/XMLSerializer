@@ -100,6 +100,10 @@ public class JSONSerializer {
             : null;
 
         for (String fieldName : fieldsToValue.keySet()) {
+            // Compound fields (e.g. BillingAddress) appear in getPopulatedFieldsAsMap
+            // with a null value when no sub-fields are set; skip them.
+            if (fieldsToValue.get(fieldName) == null) continue;
+
             Boolean isChildRel = isChildRelation(theObject, fieldName);
 
             if (isChildRel) {

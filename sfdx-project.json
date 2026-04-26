@@ -1,0 +1,11 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app",
+      "default": true
+    }
+  ],
+  "name": "JSONXMLSerializer",
+  "namespace": "",
+  "sourceApiVersion": "62.0"
+}
